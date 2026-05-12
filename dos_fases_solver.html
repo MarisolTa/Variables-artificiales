@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Método de las Dos Fases — Solver</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff;
+    --bg2: #f5f4f0;
+    --bg3: #eeedea;
+    --text: #1a1a18;
+    --text2: #6b6a65;
+    --text3: #9b9a95;
+    --border: rgba(0,0,0,0.12);
+    --border2: rgba(0,0,0,0.22);
+    --info-bg: #e6f1fb;
+    --info-text: #0c447c;
+    --success-bg: #eaf3de;
+    --success-text: #27500a;
+    --danger-bg: #fcebeb;
+    --danger-text: #791f1f;
+    --warn-bg: #faeeda;
+    --warn-text: #633806;
+    --purple-bg: #eeedfe;
+    --purple-text: #3c3489;
+    --teal-bg: #e1f5ee;
+    --teal-text: #085041;
+    --coral-bg: #faece7;
+    --coral-text: #712b13;
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e1c;
+      --bg2: #272724;
+      --bg3: #2e2e2b;
+      --text: #e8e6df;
+      --text2: #9b9a95;
+      --text3: #6b6a65;
+      --border: rgba(255,255,255,0.1);
+      --border2: rgba(255,255,255,0.2);
+      --info-bg: #0c2d4a;
+      --info-text: #85b7eb;
+      --success-bg: #173404;
+      --success-text: #c0dd97;
+      --danger-bg: #2d0a0a;
+      --danger-text: #f09595;
+      --warn-bg: #2a1500;
+      --warn-text: #fac775;
+      --purple-bg: #26215c;
+      --purple-text: #cecbf6;
+      --teal-bg: #04342c;
+      --teal-text: #9fe1cb;
+      --coral-bg: #4a1b0c;
+      --coral-text: #f5c4b3;
+    }
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg2);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 1.5rem 1rem;
+    line-height: 1.5;
+  }
+
+  .container { max-width: 860px; margin: 0 auto; }
+
+  header { margin-bottom: 1.5rem; }
+  header h1 { font-size: 20px; font-weight: 500; color: var(--text); }
+  header p { font-size: 13px; color: var(--text2); margin-top: 4px; }
+
+  .card {
+    background: var(--bg);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1rem 1.25rem;
+    margin-bottom: 1rem;
+  }
+
+  .card-title {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 0.75rem;
+  }
+
+  .row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  .row label { font-size: 13px; color: var(--text2); min-width: 90px; }
+
+  input[type=number], select {
+    font-size: 13px;
+    padding: 5px 8px;
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input[type=number]:focus, select:focus { border-color: #378add; }
+  input[type=number] { width: 58px; text-align: center; }
+
+  .coef-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+  .coef-row span { font-size: 13px; color: var(--text2); }
+  .coef-row .var-label { font-size: 13px; color: var(--text); min-width: 22px; }
+
+  .btn {
+    font-size: 13px;
+    padding: 7px 16px;
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .btn:hover { background: var(--bg2); }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary {
+    background: var(--info-bg);
+    color: var(--info-text);
+    border-color: transparent;
+    font-weight: 500;
+  }
+  .btn-primary:hover { opacity: 0.88; }
+
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1.5rem; }
+
+  .phase-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 10px;
+    border-radius: var(--radius);
+    margin-bottom: 10px;
+  }
+  .p1 { background: var(--purple-bg); color: var(--purple-text); }
+  .p2 { background: var(--teal-bg); color: var(--teal-text); }
+
+  .info-box {
+    font-size: 12px;
+    color: var(--text2);
+    background: var(--bg2);
+    border-radius: var(--radius);
+    padding: 8px 12px;
+    margin-bottom: 10px;
+    line-height: 1.7;
+  }
+  .info-box strong { color: var(--text); font-weight: 500; }
+  .ratio-min { color: #a32d2d; font-weight: 500; }
+
+  .tableau-wrap { overflow-x: auto; margin-bottom: 10px; border-radius: var(--radius); border: 0.5px solid var(--border); }
+  table { border-collapse: collapse; font-size: 12px; width: 100%; }
+  th {
+    background: var(--bg2);
+    color: var(--text2);
+    padding: 6px 10px;
+    border: 0.5px solid var(--border);
+    font-weight: 500;
+    text-align: center;
+    white-space: nowrap;
+  }
+  td {
+    padding: 6px 10px;
+    border: 0.5px solid var(--border);
+    text-align: center;
+    color: var(--text);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  tr:nth-child(even) td { background: var(--bg2); }
+  .obj-row td { background: var(--bg3) !important; font-weight: 500; }
+  .pivot-cell { background: var(--purple-bg) !important; color: var(--purple-text) !important; font-weight: 500; }
+  .entering-col { background: #f0fdf4 !important; }
+  .leaving-row td { background: var(--coral-bg) !important; }
+  .art-col { color: #a32d2d !important; }
+  .art-base { color: #a32d2d !important; font-weight: 500; }
+  th.entering-col { background: var(--teal-bg) !important; color: var(--teal-text) !important; }
+  th.art-col { color: #a32d2d; }
+
+  .legend {
+    display: flex;
+    gap: 10px;
+    font-size: 11px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .legend span {
+    padding: 2px 8px;
+    border-radius: 4px;
+  }
+
+  .step-nav {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+  .step-counter { font-size: 12px; color: var(--text2); }
+
+  .solution-box {
+    background: var(--success-bg);
+    color: var(--success-text);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    font-size: 13px;
+    line-height: 2;
+    margin-top: 12px;
+  }
+  .solution-box strong { font-weight: 500; }
+
+  .error-box {
+    background: var(--danger-bg);
+    color: var(--danger-text);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    font-size: 13px;
+    margin-bottom: 10px;
+  }
+
+  #output { margin-top: 0.5rem; }
+
+  .constraint-label {
+    font-size: 12px;
+    color: var(--text3);
+    min-width: 28px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>Método de las dos fases</h1>
+    <p>Programación lineal — Solver paso a paso con Fase I y Fase II</p>
+  </header>
+
+  <div class="card">
+    <div class="card-title">Configuración</div>
+    <div class="row">
+      <label>Objetivo</label>
+      <select id="obj-type">
+        <option value="min">Minimizar</option>
+        <option value="max">Maximizar</option>
+      </select>
+      <label style="margin-left:12px">Variables</label>
+      <select id="num-vars" onchange="buildInputs()">
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4" selected>4</option>
+        <option value="5">5</option>
+        <option value="6">6</option>
+      </select>
+      <label style="margin-left:12px">Restricciones</label>
+      <select id="num-cons" onchange="buildInputs()">
+        <option value="2">2</option>
+        <option value="3" selected>3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Función objetivo</div>
+    <div id="obj-coefs" class="coef-row"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Restricciones</div>
+    <div id="constraints"></div>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-primary" onclick="solve()">Resolver</button>
+    <button class="btn" onclick="loadExample()">Cargar ejemplo</button>
+    <button class="btn" onclick="resetAll()">Limpiar</button>
+  </div>
+
+  <div id="output"></div>
+
+</div>
+
+<script>
+let nv = 4, nc = 3;
+
+function buildInputs() {
+  nv = +document.getElementById('num-vars').value;
+  nc = +document.getElementById('num-cons').value;
+
+  const obj = document.getElementById('obj-coefs');
+  obj.innerHTML = '';
+  for (let j = 0; j < nv; j++) {
+    if (j > 0) { const s = document.createElement('span'); s.textContent = '+'; obj.appendChild(s); }
+    const inp = document.createElement('input');
+    inp.type = 'number'; inp.id = 'c' + j; inp.value = 0;
+    obj.appendChild(inp);
+    const lbl = document.createElement('span');
+    lbl.className = 'var-label'; lbl.textContent = 'x' + (j + 1);
+    obj.appendChild(lbl);
+  }
+
+  const cons = document.getElementById('constraints');
+  cons.innerHTML = '';
+  for (let i = 0; i < nc; i++) {
+    const row = document.createElement('div');
+    row.className = 'coef-row';
+    const lbl = document.createElement('span');
+    lbl.className = 'constraint-label'; lbl.textContent = 'R' + (i + 1) + ':';
+    row.appendChild(lbl);
+    for (let j = 0; j < nv; j++) {
+      if (j > 0) { const s = document.createElement('span'); s.textContent = '+'; row.appendChild(s); }
+      const inp = document.createElement('input');
+      inp.type = 'number'; inp.id = 'a' + i + '_' + j; inp.value = 0;
+      row.appendChild(inp);
+      const vl = document.createElement('span');
+      vl.className = 'var-label'; vl.textContent = 'x' + (j + 1);
+      row.appendChild(vl);
+    }
+    const sel = document.createElement('select'); sel.id = 'sign' + i;
+    ['>=', '<=', '='].forEach(s => { const o = document.createElement('option'); o.value = s; o.textContent = s; sel.appendChild(o); });
+    row.appendChild(sel);
+    const rhs = document.createElement('input');
+    rhs.type = 'number'; rhs.id = 'b' + i; rhs.value = 0; rhs.style.marginLeft = '6px';
+    row.appendChild(rhs);
+    cons.appendChild(row);
+  }
+}
+
+function loadExample() {
+  document.getElementById('num-vars').value = 4;
+  document.getElementById('num-cons').value = 3;
+  document.getElementById('obj-type').value = 'min';
+  buildInputs();
+  [2, 5, 3, 4].forEach((v, j) => document.getElementById('c' + j).value = v);
+  [[1,2,1,1],[1,1,2,3],[2,1,1,2]].forEach((row, i) => {
+    row.forEach((v, j) => document.getElementById('a' + i + '_' + j).value = v);
+  });
+  ['>=', '<=', '='].forEach((s, i) => document.getElementById('sign' + i).value = s);
+  [10, 15, 12].forEach((v, i) => document.getElementById('b' + i).value = v);
+}
+
+function resetAll() {
+  document.getElementById('output').innerHTML = '';
+  buildInputs();
+}
+
+function gcd(a, b) { a = Math.abs(Math.round(a)); b = Math.abs(Math.round(b)); while (b) { [a, b] = [b, a % b]; } return a || 1; }
+
+function frac(n) {
+  if (Math.abs(n) < 1e-9) return '0';
+  const sign = n < 0 ? '−' : '';
+  n = Math.abs(n);
+  // Continued fractions algorithm — exact for all common simplex fractions
+  const maxDen = 10000;
+  let h1 = 1, h2 = 0, k1 = 0, k2 = 1, x = n;
+  for (let i = 0; i < 64; i++) {
+    const a = Math.floor(x);
+    const h = a * h1 + h2, k = a * k1 + k2;
+    if (k > maxDen) break;
+    h2 = h1; h1 = h; k2 = k1; k1 = k;
+    const rem = x - a;
+    if (Math.abs(rem) < 1e-9) break;
+    x = 1 / rem;
+  }
+  const num = h1, den = k1;
+  if (den === 1) return sign + num;
+  return sign + num + '/' + den;
+}
+
+function solve() {
+  nv = +document.getElementById('num-vars').value;
+  nc = +document.getElementById('num-cons').value;
+  const objType = document.getElementById('obj-type').value;
+  const c = []; for (let j = 0; j < nv; j++) c.push(+document.getElementById('c' + j).value);
+  const A = [], signs = [], b = [];
+  for (let i = 0; i < nc; i++) {
+    const row = []; for (let j = 0; j < nv; j++) row.push(+document.getElementById('a' + i + '_' + j).value);
+    A.push(row); signs.push(document.getElementById('sign' + i).value); b.push(+document.getElementById('b' + i).value);
+  }
+
+  let slackCount = 0, artCount = 0;
+  const slackMap = [], artMap = [];
+  signs.forEach(s => {
+    if (s === '<=') { slackMap.push(slackCount++); artMap.push(-1); }
+    else if (s === '>=') { slackMap.push(slackCount++); artMap.push(artCount++); }
+    else { slackMap.push(-1); artMap.push(artCount++); }
+  });
+
+  const totalVars = nv + slackCount + artCount;
+  const artColStart = nv + slackCount;
+  const colNames = [];
+  for (let j = 0; j < nv; j++) colNames.push('x' + (j + 1));
+  for (let j = 0; j < slackCount; j++) colNames.push('s' + (j + 1));
+  for (let j = 0; j < artCount; j++) colNames.push('a' + (j + 1));
+
+  const T = [];
+  const r0 = new Array(totalVars + 2).fill(0); r0[0] = 1;
+  for (let j = 0; j < artCount; j++) r0[artColStart + j + 1] = -1;
+  T.push(r0);
+
+  const basis = [];
+  for (let i = 0; i < nc; i++) {
+    const row = new Array(totalVars + 2).fill(0); row[0] = 0;
+    for (let j = 0; j < nv; j++) row[j + 1] = A[i][j];
+    if (slackMap[i] >= 0) row[nv + slackMap[i] + 1] = (signs[i] === '<=') ? 1 : -1;
+    if (artMap[i] >= 0) { row[artColStart + artMap[i] + 1] = 1; basis.push(artColStart + artMap[i]); }
+    else basis.push(nv + slackMap[i]);
+    row[totalVars + 1] = b[i];
+    T.push(row);
+  }
+  for (let i = 0; i < nc; i++) {
+    if (artMap[i] >= 0) for (let j = 0; j <= totalVars + 1; j++) T[0][j] += T[i + 1][j];
+  }
+
+  const tableaux = [];
+
+  function snap(phase, entering, leaving, note) {
+    tableaux.push({ T: T.map(r => [...r]), basis: [...basis], phase, entering, leaving, note, colNames: [...colNames], nv, artColStart, totalVars });
+  }
+
+  function pivot(row, col) {
+    const piv = T[row][col];
+    for (let j = 0; j <= totalVars + 1; j++) T[row][j] /= piv;
+    for (let i = 0; i <= nc; i++) {
+      if (i === row) continue;
+      const f = T[i][col];
+      for (let j = 0; j <= totalVars + 1; j++) T[i][j] -= f * T[row][j];
+    }
+    basis[row - 1] = col - 1;
+  }
+
+  snap(1, -1, -1, 'Tableau inicial — Fase I');
+  let iters = 0;
+  while (iters++ < 60) {
+    let enterCol = -1, maxV = 1e-9;
+    for (let j = 1; j <= totalVars; j++) if (T[0][j] > maxV) { maxV = T[0][j]; enterCol = j; }
+    if (enterCol === -1) break;
+    let leaveRow = -1, minR = Infinity;
+    for (let i = 1; i <= nc; i++) {
+      if (T[i][enterCol] > 1e-9) { const r = T[i][totalVars + 1] / T[i][enterCol]; if (r < minR - 1e-9) { minR = r; leaveRow = i; } }
+    }
+    if (leaveRow === -1) break;
+    snap(1, enterCol, leaveRow, 'Entra ' + colNames[enterCol - 1] + ', sale ' + colNames[basis[leaveRow - 1]] + ' — pivote = ' + frac(T[leaveRow][enterCol]));
+    pivot(leaveRow, enterCol);
+  }
+  snap(1, -1, -1, 'Fin Fase I — solución básica factible inicial encontrada');
+
+  if (Math.abs(T[0][totalVars + 1]) > 1e-6) {
+    renderOutput(tableaux, 'El problema no tiene solución factible.', null, colNames, nv, artColStart);
+    return;
+  }
+
+  const c2 = new Array(totalVars + 2).fill(0); c2[0] = 1;
+  const sign2 = objType === 'min' ? 1 : -1;
+  for (let j = 0; j < nv; j++) c2[j + 1] = sign2 * c[j];
+  T[0] = c2;
+  for (let i = 1; i <= nc; i++) {
+    const bv = basis[i - 1];
+    if (bv < nv) { const f = T[0][bv + 1]; for (let j = 0; j <= totalVars + 1; j++) T[0][j] -= f * T[i][j]; }
+  }
+
+  snap(2, -1, -1, 'Tableau inicial — Fase II');
+  iters = 0;
+  while (iters++ < 60) {
+    let enterCol = -1, maxV = 1e-9;
+    for (let j = 1; j <= nv + slackCount; j++) if (T[0][j] > maxV) { maxV = T[0][j]; enterCol = j; }
+    if (enterCol === -1) break;
+    let leaveRow = -1, minR = Infinity;
+    for (let i = 1; i <= nc; i++) {
+      if (T[i][enterCol] > 1e-9) { const r = T[i][totalVars + 1] / T[i][enterCol]; if (r < minR - 1e-9) { minR = r; leaveRow = i; } }
+    }
+    if (leaveRow === -1) break;
+    snap(2, enterCol, leaveRow, 'Entra ' + colNames[enterCol - 1] + ', sale ' + colNames[basis[leaveRow - 1]] + ' — pivote = ' + frac(T[leaveRow][enterCol]));
+    pivot(leaveRow, enterCol);
+  }
+  snap(2, -1, -1, 'Solución óptima encontrada');
+
+  const sol = new Array(nv).fill(0);
+  for (let i = 0; i < nc; i++) { const bv = basis[i]; if (bv < nv) sol[bv] = T[i + 1][totalVars + 1]; }
+  const objVal = T[0][totalVars + 1] * (objType === 'min' ? 1 : -1);
+  renderOutput(tableaux, null, { sol, objVal, objType, c }, colNames, nv, artColStart);
+}
+
+function renderOutput(tableaux, errorMsg, solInfo, colNames, nv, artColStart) {
+  const out = document.getElementById('output');
+  out.innerHTML = '';
+  if (errorMsg) {
+    const d = document.createElement('div'); d.className = 'error-box'; d.textContent = errorMsg;
+    out.appendChild(d); return;
+  }
+  let step = 0;
+  const total = tableaux.length;
+
+  function render() {
+    out.innerHTML = '';
+    const t = tableaux[step];
+    const tv = t.totalVars; const nc2 = t.T.length - 1;
+
+    const badge = document.createElement('span');
+    badge.className = 'phase-badge ' + (t.phase === 1 ? 'p1' : 'p2');
+    badge.textContent = 'Fase ' + t.phase;
+    out.appendChild(badge);
+
+    const noteDiv = document.createElement('div'); noteDiv.className = 'info-box';
+    noteDiv.innerHTML = '<strong>Paso ' + (step + 1) + ' de ' + total + ':</strong> ' + t.note;
+    out.appendChild(noteDiv);
+
+    if (t.entering > 0 && t.leaving > 0) {
+      const ratioDiv = document.createElement('div'); ratioDiv.className = 'info-box';
+      let html = '<strong>Prueba de la razón — columna ' + t.colNames[t.entering - 1] + ':</strong><br>';
+      for (let i = 1; i <= nc2; i++) {
+        const coef = t.T[i][t.entering];
+        if (coef > 1e-9) {
+          const ratio = t.T[i][tv + 1] / coef;
+          const isMin = i === t.leaving;
+          const base = t.colNames[t.basis[i - 1]];
+          if (isMin) html += base + ': <span class="ratio-min">' + frac(t.T[i][tv + 1]) + ' / ' + frac(coef) + ' = ' + frac(ratio) + ' ← mínimo (sale)</span><br>';
+          else html += base + ': ' + frac(t.T[i][tv + 1]) + ' / ' + frac(coef) + ' = ' + frac(ratio) + '<br>';
+        }
+      }
+      ratioDiv.innerHTML = html;
+      out.appendChild(ratioDiv);
+    }
+
+    const wrap = document.createElement('div'); wrap.className = 'tableau-wrap';
+    const table = document.createElement('table');
+    const thead = document.createElement('thead');
+    const hrow = document.createElement('tr');
+    const addTH = (txt, cls) => { const th = document.createElement('th'); th.textContent = txt; if (cls) th.className = cls; hrow.appendChild(th); };
+    addTH('Base'); addTH('x₀');
+    t.colNames.forEach((name, j) => {
+      const th = document.createElement('th');
+      th.textContent = name;
+      if (j + 1 === t.entering) th.className = 'entering-col';
+      if (j >= t.artColStart) th.classList ? th.classList.add('art-col') : (th.className += ' art-col');
+      hrow.appendChild(th);
+    });
+    addTH('RHS');
+    thead.appendChild(hrow); table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    t.T.forEach((row, i) => {
+      const tr = document.createElement('tr');
+      if (i === 0) tr.className = 'obj-row';
+      else if (i === t.leaving) tr.className = 'leaving-row';
+
+      const tdBase = document.createElement('td'); tdBase.style.fontWeight = '500';
+      if (i === 0) tdBase.textContent = 'x₀';
+      else {
+        const bv = t.basis[i - 1];
+        tdBase.textContent = t.colNames[bv];
+        if (bv >= t.artColStart) tdBase.className = 'art-base';
+      }
+      tr.appendChild(tdBase);
+
+      row.forEach((val, j) => {
+        const td = document.createElement('td');
+        td.textContent = frac(val);
+        if (j > 0 && j <= tv) {
+          const ci = j - 1;
+          if (ci >= t.artColStart) td.classList ? td.classList.add('art-col') : (td.className = 'art-col');
+          if (j === t.entering && i === t.leaving) td.className = 'pivot-cell';
+          else if (j === t.entering && i > 0) td.classList ? td.classList.add('entering-col') : (td.className = 'entering-col');
+        }
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody); wrap.appendChild(table); out.appendChild(wrap);
+
+    if (t.entering > 0) {
+      const leg = document.createElement('div'); leg.className = 'legend';
+      leg.innerHTML = '<span style="background:var(--teal-bg);color:var(--teal-text)">columna entrante</span><span style="background:var(--coral-bg);color:var(--coral-text)">fila saliente</span><span style="background:var(--purple-bg);color:var(--purple-text)">elemento pivote</span><span style="color:var(--danger-text)">rojo = artificiales</span>';
+      out.appendChild(leg);
+    }
+
+    const nav = document.createElement('div'); nav.className = 'step-nav';
+    const btnP = document.createElement('button'); btnP.className = 'btn'; btnP.textContent = '← Anterior'; btnP.disabled = step === 0;
+    btnP.onclick = () => { step--; render(); };
+    const btnN = document.createElement('button'); btnN.className = 'btn'; btnN.textContent = 'Siguiente →'; btnN.disabled = step === total - 1;
+    btnN.onclick = () => { step++; render(); };
+    const ctr = document.createElement('span'); ctr.className = 'step-counter'; ctr.textContent = (step + 1) + ' / ' + total;
+    nav.appendChild(btnP); nav.appendChild(ctr); nav.appendChild(btnN);
+    out.appendChild(nav);
+
+    if (solInfo && step === total - 1) {
+      const solDiv = document.createElement('div'); solDiv.className = 'solution-box';
+      let html = '<strong>Solución óptima:</strong><br>';
+      solInfo.sol.forEach((v, j) => { html += 'x' + (j + 1) + ' = ' + frac(v) + '<br>'; });
+      html += '<strong>Z* = ' + frac(solInfo.objVal) + '</strong>';
+      solDiv.innerHTML = html;
+      out.appendChild(solDiv);
+    }
+  }
+
+  render();
+}
+
+buildInputs();
+loadExample();
+</script>
+</body>
+</html>
